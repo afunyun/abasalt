@@ -23,8 +23,8 @@ same rule in torch on the GPU.
 ## Building one
 
 1. Collect the statistics with `tools/convert/qwen4_expert_stats.py`.
-   - It runs the model in vLLM over calibration conversations and hooks every routed MoE block. Routing is the router's
-     top-k.
+   - It streams the model one decoder layer at a time on the GPU via PyTorch and `transformers` over calibration
+     conversations (keeping the PLE n-gram table mmap'd on the host). Routing is the router's top-k.
    - The conversations come from three sets: [smoltalk](https://huggingface.co/datasets/HuggingFaceTB/smoltalk) (chat),
      [aya_dataset](https://huggingface.co/datasets/CohereForAI/aya_dataset) (its non-English rows) and
      [self-oss-instruct-sc2](https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k) (code). None of

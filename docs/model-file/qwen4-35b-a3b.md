@@ -8,7 +8,7 @@ steps, each reading what the one before wrote:
 hf download Qwen/Qwen4-35B-A3B --local-dir Qwen4-35B-A3B
 hf download RadixArk/Qwen4-35B-A3B-Dflash2 --local-dir Qwen4-35B-A3B-Dflash2
 
-# 1. statistics of the inputs each routed expert sees (vLLM over calibration conversations)
+# 1. statistics of the inputs each routed expert sees (layer-by-layer over calibration conversations)
 python3 tools/convert/qwen4_expert_stats.py --model Qwen4-35B-A3B --data DATA_DIR --out stats.npz
 
 # 2. the pack: calibrated NVFP4 experts, an IQ4_NL n-gram table, the vision tower, the MTP drafter and its draft vocabulary
