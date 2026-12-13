@@ -7,6 +7,10 @@ Settings: [configuration](configuration/index.md). Diagnostic flags: `bin/basalt
 The page is up at once and the model loads behind it. The top bar reads the model name and its state in one line (`· Ready`, `· 42%` while it loads, `· Offline`); choosing a model in the picker loads it, and each model's row there has a power icon to load or unload it and a sleep icon to sleep or wake it; a refused load or unload shows its error in the bar. `/health` and `/metrics`
 show the load: `load.percent` and `load.gib`, the GiB placed so far in one figure over every byte the model loads (a card, a second card, RAM, an n-gram table kept in RAM with `ple-io ram`). With [`--health-loading 503`](configuration/index.md), `/health` answers 503 with `progress`, `message` and `Retry-After` while a load runs, for a proxy in front that takes any 200 as ready. A failed start-up load ends the server. Requests wait during a load and get a 503 if it fails.
 
+A start refused for its settings (a KV floor, the context or the slots do not fit) exits with code 78, and the server does not
+retry it: the same flags would be refused again. Any other failed start of a later load (a load from the picker, a swap, a
+restart after the engine died) is retried after 15 s: once with several models configured, twice with one.
+
 ## Concurrent requests
 
 A model of several slots runs one request at a time unless `--max-running N` (config `"max-running"`) asks for more, up to its most
@@ -24,10 +28,9 @@ pool could need, `--max-running` x `--max-context`, all allocated at start and n
 KV, and the process's VRAM stays flat. `--max-context` still caps every conversation, whatever N is. A start whose floor does not fit is
 refused with the numbers and the largest N that does (with that N the start runs). A floor held from start is VRAM the expert tier does not get:
 a small one fits the room the tier leaves for prompts and caches and changes nothing else, a larger one makes the tier smaller (the
-start log says by how much). `--no-kv-pool` (config `"kv-pool": false`) is the old word for `full`. Qwen4 and
-Qwen3.8-Flash-Next hold the floor at the end of the start, once the expert cache is placed: a floor that fits the VRAM left free
-beside the cache changes nothing else, a larger one takes the cache's last slots, as the conversations it stands for would (the
-start log says how many), and one that does not fit is refused there.
+start log says by how much). Qwen4 and Qwen3.8-Flash-Next hold the floor at the end of the start, once the expert cache is placed: a floor
+that fits the VRAM left free beside the cache changes nothing else, a larger one takes the cache's last slots, as the conversations it
+stands for would (the start log says how many), and one that does not fit is refused there.
 
 A request's tokens are the same alone and batched (greedy) when every routed expert is computed on one side: all on the GPU
 (Qwen4-35B-A3B resident) or all on the CPU. With experts split between VRAM and RAM (an expert cache, the CPU pool, the PCIe
@@ -184,6 +187,20 @@ The engine's own figures, which the server asks for with `STATS` once the engine
 The header word reads `Thinking`, `Answering` or `Tool call` (`live.phase`) while exactly one request runs. The conversation cache
 figures come from the engine's `conversation cache:` lines and clear when the engine unloads, sleeps or restarts; a model that prints
 no line when it parks (DeepSeek) shows them after its first restore, without evictions.
+
+## The page on its own port: `--web-port`
+
+`--web-port N` puts the page on a listener of its own (`--web-host`, default `127.0.0.1`), so the APIs
+can be published (a tunnel, `--host 0.0.0.0`) while the page stays on this PC. The page's port serves the page, `/web/*`,
+the fonts, `/api-monitor`, `/status`, the page's data (`/api/state/stream`, `/api/logs`, `/api/monitor`, the chat's docs routes) and
+the model controls (`/load`, `/unload`, `/sleep`, `/wake`, `/v1/load`, `/v1/unload`, `/models/load`, `/models/unload`,
+`/v1/vram`, `/v1/trace`, `/api/pricing`, `/api/totals-reset`). `--port` serves everything else: `/v1/*`, the Anthropic
+paths, Kobold, the tokenizer routes, `/metrics`, `/props`, `/slots`. Each answers 404 for the other's routes;
+`/health` and `/api/health` answer on both. `--api-key` guards both as on one port: the page loads without it, its data
+needs it. The chat, Salty and the Benchmark call `--port` at the host the browser opened the page by (or at `--host` when
+that is one address other than `--web-host`), and the API port lets the page in through CORS without a `--cors-origin`.
+`--open` opens the page's port. A port in use stops the start, naming its flag, and so do `--web-port` equal to `--port`
+and `--web-host` without `--web-port`.
 
 ## Parked conversations hold their RAM
 
