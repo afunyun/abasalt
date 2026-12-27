@@ -8,6 +8,7 @@
 #include <cctype>
 #include <filesystem>
 #include <iomanip>
+#include <sstream>
 
 namespace basalt::program::serve {
 
@@ -105,6 +106,7 @@ bool SessionRuntime::swap_in(int b) {
     }
     basalt::model::Result r = s.restore_cells(sl.swap, sl.p);
     basalt::core::RunningState rs;
+    if (r.ok()) r = s.running_restore_begin(sl.p);
     if (r.ok()) r = s.running_state(sl.p, false, rs);
     if (r.ok() && rs.bytes() != sl.swap_state.size()) r = {basalt::model::Status::Error, "the running state's size"};
     if (std::string e; r.ok() && !basalt::core::running_copy_in(rs, sl.swap_state.data(), e)) r = {basalt::model::Status::Error, e};
@@ -452,6 +454,8 @@ void SessionRuntime::enc_command(const std::string& cmd) {
                 if (files.size() > 1) {
                     auto start = Clock::now();
                     const basalt::model::Result er = session().encode_images(files, [&](size_t n, basalt::model::ImageEncoding&& image) {
+                        // Concurrent batch members carry their own encoder time, including preparation.
+                        if (image.encoder_ms >= 0) start = Clock::now();
                         finish_image(i + n * 2, std::move(image), start);
                         start = Clock::now();
                         return fail.empty();
